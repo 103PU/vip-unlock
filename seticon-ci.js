@@ -61,4 +61,7 @@ deBuf.copy(out, grpDe.de + 16);
 grpData.copy(out, grpOff);
 for (const id of [1, 2, 3, 4, 5]) if (icons[id]) out.writeUInt32LE(0, icons[id].de + 4);
 fs.writeFileSync(f, out);
+// ép subsystem ve 3 (console) — pkg tren runner Windows sinh exe subsystem 0
+out.writeUInt16LE(3, out.readUInt32LE(0x3C) + 24 + 68);
 console.log('icon patched, subsystem:', out.readUInt16LE(out.readUInt32LE(0x3C) + 24 + 68));
+

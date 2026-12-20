@@ -1,0 +1,55 @@
+name: Build & Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install pkg
+        run: npm i -g @yao-pkg/pkg@latest
+
+      - name: Build exe
+        run: pkg . -t node22-win-x64 -o dist/vip-unlock.exe
+
+      - name: Patch VIP icon into exe
+        shell: pwsh
+        run: node seticon-ci.js
+
+      - name: Package release zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release/VIP-unlock | Out-Null
+          Copy-Item extension release/VIP-unlock/extension -Recurse
+          Copy-Item vip-unlock.user.js release/VIP-unlock/
+          Copy-Item dist/vip-unlock.exe release/VIP-unlock/vip-unlock.exe
+          Copy-Item icon.png release/VIP-unlock/
+          Compress-Archive -Path release/VIP-unlock -DestinationPath VIP-unlock-win-x64.zip
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: VIP-unlock-win-x64.zip
+          generate_release_notes: true
+
+      - name: Upload artifact (manual run)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: VIP-unlock-win-x64
+          path: VIP-unlock-win-x64.zip

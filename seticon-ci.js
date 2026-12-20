@@ -1,4 +1,4 @@
-// CI: patch icon VIP vao exe pkg (rcedit lam hong payload, patch resource section truc tiep)
+// CI: patch icon VIP + subsystem console vao exe pkg (rcedit lam hong payload, patch .rsrc truc tiep)
 const fs = require('fs');
 const f = 'dist/vip-unlock.exe';
 const buf = fs.readFileSync(f);
@@ -9,7 +9,7 @@ let rsrc = null;
 for (let i = 0; i < nSec; i++) {
   const o = secStart + i * 40;
   if (buf.slice(o, o + 8).toString().replace(/\0/g, '') === '.rsrc') {
-    rsrc = { rp: buf.readUInt32LE(o + 20), rs: buf.readUInt32LE(o + 16), vs: buf.readUInt32LE(o + 8), va: buf.readUInt32LE(o + 12) };
+    rsrc = { rp: buf.readUInt32LE(o + 20), vs: buf.readUInt32LE(o + 16), va: buf.readUInt32LE(o + 12) };
   }
 }
 if (!rsrc) throw new Error('no .rsrc section');
@@ -25,43 +25,46 @@ function readDir(off) {
   return out;
 }
 const out = Buffer.from(buf);
-// BMP 32x32 tu icon.png (PNG-in-ICO khong duoc Windows loader chiu voi pkg exe)
 const { execSync } = require('child_process');
 execSync('powershell -NoProfile -ExecutionPolicy Bypass -File mkbmp-ci.ps1');
-const bmp = fs.readFileSync('icon32.bmp');
-const dirE = Buffer.alloc(18);
-dirE.writeUInt16LE(32, 0); dirE.writeUInt16LE(32, 2); dirE.writeUInt16LE(1, 6); dirE.writeUInt16LE(32, 8);
-dirE.writeUInt32LE(bmp.length, 10); dirE.writeUInt32LE(22, 14);
-const iconData = Buffer.concat([dirE.slice(0, 16), bmp]);
+const dib = fs.readFileSync('icon32.bmp'); // BITMAPINFOHEADER(40) + pixels 32x32x4 + AND mask = 4264B
+
 const root = readDir(0);
 const icons = {}; let grpDe = null;
 for (const t of root) {
   if (!t.off) continue;
   for (const n of readDir(t.off)) {
-    const de = readDir(n.off)[0].off;
-    if (t.id === 3) icons[n.id] = { de, rva: rs.readUInt32LE(de), size: rs.readUInt32LE(de + 4) };
-    if (t.id === 14) grpDe = { de, rva: rs.readUInt32LE(de), size: rs.readUInt32LE(de + 4) };
+    const de = readDir(n.off)[0].off; // data entry phang: rva@de, size@de+4 (offset trong .rsrc)
+    if (t.id === 3) icons[n.id] = de;
+    if (t.id === 14) grpDe = de;
   }
 }
 if (!icons[6]) throw new Error('icon slot 6 missing');
-const ic6 = icons[6];
-// ghi BMP vao data that cua icon6 (foff = P + (rva - RVA))
-out.writeUInt32LE(iconData.length, ic6.de + 4);
-iconData.copy(out, P + (ic6.rva - RVA));
-// group 1 icon -> id 6; group data dat trong vung data icon6 (khong dong manifest)
-const grp = Buffer.alloc(18);
-grp.writeUInt16LE(1, 0); grp.writeUInt16LE(0, 2); grp.writeUInt32LE(6, 4); grp.writeUInt16LE(1, 8); grp.writeUInt16LE(0, 10); grp.writeUInt32LE(30, 12);
-const grpData = Buffer.concat([grp, dirE.slice(0, 16), bmp]);
-const grpOff = P + (ic6.rva - RVA) + iconData.length;
-out.writeUInt32LE(grpData.length, grpDe.de + 4);
-const deBuf = Buffer.alloc(16);
-deBuf.writeUInt32LE((RVA + (grpOff - P)) >>> 0, 0);
-deBuf.writeUInt32LE(grpData.length, 4);
-deBuf.copy(out, grpDe.de + 16);
-grpData.copy(out, grpOff);
-for (const id of [1, 2, 3, 4, 5]) if (icons[id]) out.writeUInt32LE(0, icons[id].de + 4);
-fs.writeFileSync(f, out);
-// ép subsystem ve 3 (console) — pkg tren runner Windows sinh exe subsystem 0
-out.writeUInt16LE(3, out.readUInt32LE(0x3C) + 24 + 68);
-console.log('icon patched, subsystem:', out.readUInt16LE(out.readUInt32LE(0x3C) + 24 + 68));
 
+// 1) icon 6: ghi DIB vung data hien tai (40138B du cho 4264B), cap nhat size o P+de+4
+const ic6 = icons[6];
+const foff6 = P + (rs.readUInt32LE(ic6) - RVA);
+if (foff6 + dib.length > P + rsrc.vs) throw new Error('khong du cho trong .rsrc');
+out.writeUInt32LE(dib.length, P + ic6 + 4);
+dib.copy(out, foff6);
+
+// 2) zero size icon 1-5 de Windows chi con icon 6
+for (const id of [1, 2, 3, 4, 5]) if (icons[id]) out.writeUInt32LE(0, P + icons[id] + 4);
+
+// 3) group icon (RT_GROUP_ICON): viet lai ICO directory 1 entry tro den icon 6 ngay tai data cu
+const grpSize = rs.readUInt32LE(grpDe + 4);
+const foffG = P + (rs.readUInt32LE(grpDe) - RVA);
+const g = Buffer.alloc(grpSize);
+g.writeUInt16LE(0, 0); g.writeUInt16LE(1, 2); g.writeUInt16LE(1, 4); // reserved, type=icon, count=1
+g.writeUInt8(32, 6); g.writeUInt8(32, 7);   // width, height
+g.writeUInt16LE(1, 10);                      // planes
+g.writeUInt16LE(32, 12);                     // bit count
+g.writeUInt32LE(dib.length, 14);             // bytes in resource
+g.writeUInt16LE(6, 18);                      // icon resource id
+out.writeUInt32LE(g.length, P + grpDe + 4);
+g.copy(out, foffG);
+
+// 4) ép subsystem ve 3 (console) — pkg tren runner Windows sinh exe subsystem 0
+out.writeUInt16LE(3, pe + 24 + 68);
+fs.writeFileSync(f, out);
+console.log('icon patched: icon6@' + foff6 + ' len ' + dib.length + ', group@' + foffG + ', subsystem ' + out.readUInt16LE(pe + 24 + 68));

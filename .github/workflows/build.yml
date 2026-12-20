@@ -34,7 +34,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force release/VIP-unlock | Out-Null
-          Copy-Item extension release/VIP-unlock/extension -Recurse
+          Copy-Item vip-ext release/VIP-unlock/extension -Recurse
           Copy-Item vip-unlock.user.js release/VIP-unlock/
           Copy-Item dist/vip-unlock.exe release/VIP-unlock/vip-unlock.exe
           Copy-Item icon.png release/VIP-unlock/

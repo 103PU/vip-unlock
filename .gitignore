@@ -3,13 +3,13 @@ tmp-ud/
 dist/test.exe
 dist/base.exe
 dist/b2.exe
-seed-profile/Default/Cache/
-seed-profile/Default/Code Cache/
-seed-profile/Default/GPUCache/
-seed-profile/Default/Service Worker/
-seed-profile/Default/Session Storage/
-seed-profile/Default/Shared Dictionary/
-seed-profile/Crashpad/
-seed-profile/ShaderCache/
-seed-profile/GrShaderCache/
-seed-profile/WarpMap/
+seed/Default/Cache/
+seed/Default/Code Cache/
+seed/Default/GPUCache/
+seed/Default/Service Worker/
+seed/Default/Session Storage/
+seed/Default/Shared Dictionary/
+seed/Crashpad/
+seed/ShaderCache/
+seed/GrShaderCache/
+seed/WarpMap/

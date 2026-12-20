@@ -9,7 +9,7 @@ const URL = 'https://thiieltstrenmay.com/writing_forecast?part=part1';
 const APPDIR = path.join(process.env.LOCALAPPDATA || '.', 'vip-unlock');
 const UDDIR = path.join(APPDIR, 'UserData');
 const VERFILE = path.join(APPDIR, 'version.txt');
-const VERSION = '1.4.1';
+const VERSION = '1.4.2';
 
 function chromePath() {
   const cands = [

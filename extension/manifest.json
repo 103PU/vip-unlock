@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "thiieltstrenmay VIP unlock",
+  "version": "1.4",
+  "content_scripts": [
+    {
+      "matches": ["https://thiieltstrenmay.com/*", "https://www.thiieltstrenmay.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": true
+    }
+  ]
+}

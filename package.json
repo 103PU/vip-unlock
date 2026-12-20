@@ -1,0 +1,10 @@
+{
+  "name": "vip-unlock",
+  "version": "1.4.0",
+  "main": "launcher.js",
+  "bin": "launcher.js",
+  "pkg": {
+    "assets": ["vip-ext/**/*", "seed/**/*"],
+    "outputPath": "dist"
+  }
+}
